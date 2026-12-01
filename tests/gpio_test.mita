@@ -1,0 +1,62 @@
+; gpio_test.mita — fake-sysfs tests for gpio.mita + linux.mita
+;
+; The shell harness creates a fake sysfs tree and passes its path as the
+; first argument:
+;   mita gpio.mita linux.mita tests/gpio_test.mita -- <fake-root>
+;   ./gpio_test <fake-root>
+
+(sada (
+    (check (muhe (name expected actual)
+        (ka (shato expected actual)
+          (in (beru name) (beru 'ok) 1)
+          (in (beru name)
+            (beru 'FAIL)
+            (beru expected)
+            (beru actual)
+            (upano (sys_string_concat "FAIL " name))))))
+
+    (check-error (muhe (name thunk)
+        (zido ((result (platasi (muhe (e) 1) (in (thunk) 0))))
+          (ka (shato result 1)
+            (in (beru name) (beru 'ok) 1)
+            (in (beru name) (beru 'FAIL) (beru 'no-error)
+              (upano (sys_string_concat "FAIL " name ": expected an error")))))))
+  ))
+
+(zido ((args (sys_args))
+    (root (ka (nyasi args) "/tmp/mita-gpio-test" (lawa args)))
+    (root2 (sys_string_concat root "2")))
+  (in
+    (check "version" "0.1.0" (gpio/version))
+    (check "root" "/sys/class/gpio" (gpio/root))
+
+    (check "exported-17" da (gpio/exported-at? root 17))
+    (check "exported-99" nye (gpio/exported-at? root 99))
+    (check "export-idempotent" 1 (gpio/export-at root 17))
+    (check "export-new" 1 (gpio/export-at root 19))
+
+    (check "direction" 1 (gpio/direction-at root 17 "out"))
+    (check "read-0" 0 (gpio/read-at root 17))
+    (check "write-1" 1 (gpio/write-at root 17 1))
+    (check "read-1" 1 (gpio/read-at root 17))
+    (check "toggle" 0 (gpio/toggle-at root 17))
+    (check "write-nye" 0 (gpio/write-at root 17 nye))
+    (check "write-truthy" 1 (gpio/write-at root 17 "high"))
+    (check "active-low" 1 (gpio/active-low-at root 17 1))
+    (check "edge" 1 (gpio/edge-at root 17 "both"))
+
+    (check "blink" 0 (gpio/blink-at root 17 2 (muhe () nye)))
+    (check "wait" da (gpio/wait-at root 17 0 50 (muhe () nye)))
+
+    (check "with-result" 18
+      (gpio/with-at root 17 "out" (muhe (p) (celi p 1))))
+    (check-error "with-cleanup-on-error"
+      (muhe () (gpio/with-at root2 18 "out" (muhe (p) (upano "boom")))))
+
+    (check-error "error-read-missing" (muhe () (gpio/read-at root 99)))
+    (check-error "error-write-missing" (muhe () (gpio/write-at root 99 1)))
+    (check-error "error-bad-direction" (muhe () (gpio/direction-at root 17 "sideways")))
+    (check-error "error-bad-edge" (muhe () (gpio/edge-at root 17 "sometimes")))
+    (check-error "error-negative-pin" (muhe () (gpio/export-at root -1)))
+
+    (beru 'PASS)))

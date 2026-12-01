@@ -1,0 +1,6 @@
+; mita package manifest
+(mita-package
+  (name "gpio")
+  (version "0.1.0")
+  (main "gpio_linux.mita")
+  (paths "."))

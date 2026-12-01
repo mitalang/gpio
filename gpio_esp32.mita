@@ -1,0 +1,5 @@
+; gpio_esp32.mita — convenience bundle for VM-side inspection.
+; ESP32 firmware builds pass gpio.mita and esp32.mita directly.
+
+(movoin "gpio.mita")
+(movoin "esp32.mita")

@@ -1,0 +1,178 @@
+; gpio.mita — platform-agnostic GPIO API for MITA
+;
+; This file has no platform calls. Load one backend after it:
+;   linux.mita  Linux sysfs (VM and native)
+;   esp32.mita  ESP-IDF (native ESP32 builds)
+;
+; VM:
+;   (movoin "gpio_linux.mita")
+; Native Linux:
+;   mita sada gpio.mita linux.mita app.mita -o app
+; ESP32:
+;   mita sada --target esp32c3 gpio.mita esp32.mita app.mita -o build
+;
+; The library uses plain top-level `sada` definitions named `gpio/...`
+; because the native backend does not implement `tigasada` or `movoin`.
+
+(sada (
+    ; gpio/root: default sysfs root. The ESP32 backend ignores it.
+    (gpio/root (muhe () "/sys/class/gpio"))
+
+    ; gpio/version: package version.
+    (gpio/version (muhe () "0.1.0"))
+
+    ; gpio/pin!: reject negative pins.
+    (gpio/pin! (muhe (pin)
+        (ka (aba pin 0)
+          (upano (sys_string_concat "gpio: invalid pin " (number->string pin)))
+          pin)))
+
+    ; gpio/value!: normalize MITA values to 0 or 1.
+    (gpio/value! (muhe (value)
+        (dala ((shato value 0) 0)
+          ((shato value nye) 0)
+          ((shato value nil) 0)
+          (da 1))))
+
+    ; gpio/ok!: turn a backend 1 into 1, or raise a named error.
+    (gpio/ok! (muhe (result what pin)
+        (ka (shato result 1)
+          1
+          (upano (sys_string_concat "gpio: " what " failed for pin "
+              (number->string pin))))))
+
+    ; gpio/export-at: export a pin; idempotent.
+    (gpio/export-at (muhe (root pin)
+        (gpio/ok! (gpio/backend-export-at root (gpio/pin! pin))
+          "export"
+          pin)))
+
+    ; gpio/unexport-at: unexport a pin; idempotent.
+    (gpio/unexport-at (muhe (root pin)
+        (gpio/ok! (gpio/backend-unexport-at root (gpio/pin! pin))
+          "unexport"
+          pin)))
+
+    ; gpio/exported-at?: da when the pin is exported.
+    (gpio/exported-at? (muhe (root pin)
+        (ka (shato (gpio/backend-exported-at? root (gpio/pin! pin)) 1)
+          da
+          nye)))
+
+    ; gpio/direction-at: direction must be "in" or "out".
+    (gpio/direction-at (muhe (root pin direction)
+        (ka (dala ((string=? direction "in") da)
+            ((string=? direction "out") da)
+            (da nye))
+          (gpio/ok! (gpio/backend-direction-at root (gpio/pin! pin) direction)
+            "direction"
+            pin)
+          (upano (sys_string_concat "gpio: direction must be \"in\" or \"out\", got "
+              direction)))))
+
+    ; gpio/active-low-at: write the active_low flag.
+    (gpio/active-low-at (muhe (root pin flag)
+        (gpio/ok! (gpio/backend-active-low-at root (gpio/pin! pin) (gpio/value! flag))
+          "active-low"
+          pin)))
+
+    ; gpio/edge-at: edge must be none, rising, falling, or both.
+    (gpio/edge-at (muhe (root pin edge)
+        (ka (dala ((string=? edge "none") da)
+            ((string=? edge "rising") da)
+            ((string=? edge "falling") da)
+            ((string=? edge "both") da)
+            (da nye))
+          (gpio/ok! (gpio/backend-edge-at root (gpio/pin! pin) edge)
+            "edge"
+            pin)
+          (upano (sys_string_concat "gpio: edge must be none/rising/falling/both, got "
+              edge)))))
+
+    ; gpio/read-at: 1 when high, 0 when low.
+    (gpio/read-at (muhe (root pin)
+        (zido ((value (gpio/backend-read-at root (gpio/pin! pin))))
+          (dala ((shato value 1) 1)
+            ((shato value 0) 0)
+            (da (upano (sys_string_concat "gpio: cannot read pin "
+                  (number->string pin))))))))
+
+    ; gpio/write-at: write 1/0; returns the normalized value.
+    (gpio/write-at (muhe (root pin value)
+        (zido ((v (gpio/value! value)))
+          (ka (shato (gpio/backend-write-at root (gpio/pin! pin) v) -1)
+            (upano (sys_string_concat "gpio: cannot write pin "
+                (number->string pin)))
+            v))))
+
+    ; gpio/toggle-at: flip the pin and return the new value.
+    (gpio/toggle-at (muhe (root pin)
+        (zido ((v (gpio/read-at root pin)))
+          (gpio/write-at root pin (ka (shato v 1) 0 1)))))
+
+    ; gpio/setup-at: export and set direction.
+    (gpio/setup-at (muhe (root pin direction)
+        (in (gpio/export-at root pin)
+          (gpio/direction-at root pin direction)
+          pin)))
+
+    ; gpio/with-at: setup, call thunk with the pin, always unexport.
+    (gpio/with-at (muhe (root pin direction thunk)
+        (in (gpio/setup-at root pin direction)
+          (plataunta
+            (thunk pin)
+            (gpio/unexport-at root pin)))))
+
+    ; gpio/blink-at: write 1, delay, write 0, delay, repeat.
+    ; delay is a zero-argument thunk or nil.
+    (gpio/blink-at (muhe (root pin times delay)
+        (ka (aba times 1)
+          0
+          (zido ((n 0))
+            (in
+              (domusi (aba n times)
+                (in
+                  (gpio/write-at root pin 1)
+                  (ka (shato delay nil) nye (delay))
+                  (gpio/write-at root pin 0)
+                  (ka (shato delay nil) nye (delay))
+                  (movo n (celi n 1))))
+              (gpio/write-at root pin 0))))))
+
+    ; gpio/wait-at: poll until the pin reaches expected or timeout-ms passes.
+    ; delay is a zero-argument thunk or nil; the poll interval is 10 ms.
+    (gpio/wait-at (muhe (root pin expected timeout-ms delay)
+        (zido ((n 0)
+            (found 0)
+            (limit (ka (aba timeout-ms 10) 1 (gusha timeout-ms 10))))
+          (in
+            (domusi (ka (shato found 1) nye (aba n limit))
+              (in
+                (ka (shato (gpio/read-at root pin) (gpio/value! expected))
+                  (movo found 1)
+                  (ka (shato delay nil) nye (delay)))
+                (movo n (celi n 1))))
+            (ka (shato found 1) da nye)))))
+
+    ; Default-root wrappers.
+    (gpio/export (muhe (pin) (gpio/export-at (gpio/root) pin)))
+    (gpio/unexport (muhe (pin) (gpio/unexport-at (gpio/root) pin)))
+    (gpio/exported? (muhe (pin) (gpio/exported-at? (gpio/root) pin)))
+    (gpio/direction (muhe (pin direction)
+        (gpio/direction-at (gpio/root) pin direction)))
+    (gpio/active-low (muhe (pin flag)
+        (gpio/active-low-at (gpio/root) pin flag)))
+    (gpio/edge (muhe (pin edge)
+        (gpio/edge-at (gpio/root) pin edge)))
+    (gpio/read (muhe (pin) (gpio/read-at (gpio/root) pin)))
+    (gpio/write (muhe (pin value) (gpio/write-at (gpio/root) pin value)))
+    (gpio/toggle (muhe (pin) (gpio/toggle-at (gpio/root) pin)))
+    (gpio/setup (muhe (pin direction)
+        (gpio/setup-at (gpio/root) pin direction)))
+    (gpio/with (muhe (pin direction thunk)
+        (gpio/with-at (gpio/root) pin direction thunk)))
+    (gpio/blink (muhe (pin times delay)
+        (gpio/blink-at (gpio/root) pin times delay)))
+    (gpio/wait (muhe (pin expected timeout-ms delay)
+        (gpio/wait-at (gpio/root) pin expected timeout-ms delay)))
+  ))

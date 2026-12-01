@@ -1,0 +1,11 @@
+; Read GPIO 17 once (edit the pin for your board).
+;
+; VM:     mita gpio.mita linux.mita examples/read.mita
+; Native: mita sada gpio.mita linux.mita examples/read.mita -o read
+;         ./read
+;
+; Exporting a pin usually needs root or membership in the gpio group.
+
+(beru (gpio/setup 17 "in"))
+(beru (gpio/read 17))
+(beru (gpio/unexport 17))

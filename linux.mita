@@ -1,0 +1,73 @@
+; linux.mita — Linux sysfs backend for gpio.mita
+;
+; Load after gpio.mita. No C shim and no build step.
+; Pin files live under <root>/gpio<N>/; root defaults to /sys/class/gpio.
+; Sysfs export usually needs root or membership in the gpio group.
+
+(sada (
+    ; gpio/linux-pin-path: <root>/gpio<N>/<name>
+    (gpio/linux-pin-path (muhe (root pin name)
+        (sys_string_concat root "/gpio" (number->string pin) "/" name)))
+
+    ; gpio/linux-root-path: <root>/<name>
+    (gpio/linux-root-path (muhe (root name)
+        (sys_string_concat root "/" name)))
+
+    ; gpio/linux-write!: write text to a file, re-raising a clean gpio error.
+    (gpio/linux-write! (muhe (path text)
+        (platasi
+          (muhe (e)
+            (upano (sys_string_concat "gpio: cannot write " path ": "
+                (lawa (kucha (kucha e))))))
+          (zido ((port (open-output-file path)))
+            (in
+              (write-string port text)
+              (close-port port)
+              1)))))
+
+    ; A pin is exported when its value file exists. `sys_file_exists` is
+    ; regular-file-only in both the VM and native runtimes, so the pin
+    ; directory itself does not count.
+    (gpio/backend-exported-at? (muhe (root pin)
+        (ka (sys_file_exists (gpio/linux-pin-path root pin "value")) 1 0)))
+
+    (gpio/backend-export-at (muhe (root pin)
+        (ka (shato (gpio/backend-exported-at? root pin) 1)
+          1
+          (gpio/linux-write! (gpio/linux-root-path root "export")
+            (sys_string_concat (number->string pin) "\n")))))
+
+    (gpio/backend-unexport-at (muhe (root pin)
+        (ka (shato (gpio/backend-exported-at? root pin) 1)
+          (gpio/linux-write! (gpio/linux-root-path root "unexport")
+            (sys_string_concat (number->string pin) "\n"))
+          1)))
+
+    (gpio/backend-direction-at (muhe (root pin direction)
+        (gpio/linux-write! (gpio/linux-pin-path root pin "direction")
+          (sys_string_concat direction "\n"))))
+
+    (gpio/backend-active-low-at (muhe (root pin flag)
+        (gpio/linux-write! (gpio/linux-pin-path root pin "active_low")
+          (sys_string_concat (number->string flag) "\n"))))
+
+    (gpio/backend-edge-at (muhe (root pin edge)
+        (gpio/linux-write! (gpio/linux-pin-path root pin "edge")
+          (sys_string_concat edge "\n"))))
+
+    ; Read the first character of the value file. sysfs returns "0\n" or
+    ; "1\n"; anything else is an error (-1).
+    (gpio/backend-read-at (muhe (root pin)
+        (zido ((text (sys_read_file (gpio/linux-pin-path root pin "value"))))
+          (dala ((shato text nil) -1)
+            ((shato text "") -1)
+            ((string=? "1" (substring text 0 1)) 1)
+            ((string=? "0" (substring text 0 1)) 0)
+            (da -1)))))
+
+    (gpio/backend-write-at (muhe (root pin value)
+        (in
+          (gpio/linux-write! (gpio/linux-pin-path root pin "value")
+            (ka (shato value 1) "1\n" "0\n"))
+          value)))
+  ))

@@ -1,0 +1,22 @@
+; Poll GPIO 17 for 20 samples and print changes (edit the pin for your board).
+;
+; VM:     mita gpio.mita linux.mita examples/button.mita
+; Native: mita sada gpio.mita linux.mita examples/button.mita -o button
+;         ./button
+;
+; The delay thunk uses libc usleep. Ctrl-C stops the sample loop early.
+
+(zido ((delay (muhe () (mite "libc.so.6" "usleep" 100000)))
+    (last -1)
+    (n 0))
+  (in
+    (beru (gpio/setup 17 "in"))
+    (domusi (aba n 20)
+      (in
+        (zido ((v (gpio/read 17)))
+          (ka (nyeshato v last)
+            (in (beru v) (movo last v))
+            nye))
+        (delay)
+        (movo n (celi n 1))))
+    (beru (gpio/unexport 17))))

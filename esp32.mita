@@ -1,0 +1,42 @@
+; esp32.mita — ESP-IDF backend for gpio.mita
+;
+; Build with the ESP-IDF C component from esp32/mita_gpio_idf.c:
+;   mita sada --target esp32c3 gpio.mita esp32.mita app.mita -o build
+;   scripts/esp32-install.sh build
+;   cd build && idf.py build
+;
+; The component implements the `mita_ffi_int` names below with
+; driver/gpio.h. The library path ("mita-gpio") is ignored by the
+; component; it exists only because `mite` requires one.
+
+(sada (
+    (gpio/idf-lib (muhe () "mita-gpio"))
+
+    (gpio/backend-export-at (muhe (root pin)
+        (mite (gpio/idf-lib) "gpio_export" pin)))
+
+    (gpio/backend-unexport-at (muhe (root pin)
+        (mite (gpio/idf-lib) "gpio_unexport" pin)))
+
+    (gpio/backend-exported-at? (muhe (root pin)
+        (mite (gpio/idf-lib) "gpio_exported" pin)))
+
+    (gpio/backend-direction-at (muhe (root pin direction)
+        (mite (gpio/idf-lib) "gpio_direction" pin direction)))
+
+    (gpio/backend-active-low-at (muhe (root pin flag)
+        (mite (gpio/idf-lib) "gpio_active_low" pin flag)))
+
+    (gpio/backend-edge-at (muhe (root pin edge)
+        (mite (gpio/idf-lib) "gpio_edge" pin edge)))
+
+    (gpio/backend-read-at (muhe (root pin)
+        (mite (gpio/idf-lib) "gpio_read" pin)))
+
+    (gpio/backend-write-at (muhe (root pin value)
+        (mite (gpio/idf-lib) "gpio_write" pin value)))
+
+    ; ESP32 convenience: block for ms milliseconds with vTaskDelay.
+    (gpio/delay-ms (muhe (ms)
+        (mite (gpio/idf-lib) "gpio_delay" ms)))
+  ))

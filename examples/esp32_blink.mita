@@ -1,0 +1,11 @@
+; ESP32 blink on GPIO 2.
+;
+; mita sada --target esp32c3 gpio.mita esp32.mita examples/esp32_blink.mita -o build
+; scripts/esp32-install.sh build
+; cd build && idf.py build
+;
+; esp32.mita implements gpio/delay-ms with vTaskDelay.
+
+(beru (gpio/setup 2 "out"))
+(beru (gpio/blink 2 10 (muhe () (gpio/delay-ms 500))))
+(beru (gpio/unexport 2))

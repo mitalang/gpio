@@ -1,0 +1,14 @@
+; Blink GPIO 17 five times (edit the pin for your board).
+;
+; VM:     mita gpio.mita linux.mita examples/blink.mita
+; Native: mita sada gpio.mita linux.mita examples/blink.mita -o blink
+;         ./blink
+;
+; The delay thunk uses libc usleep. On musl systems, load the appropriate
+; libc name or replace the thunk with your own sleep helper.
+
+(zido ((delay (muhe () (mite "libc.so.6" "usleep" 500000))))
+  (in
+    (beru (gpio/setup 17 "out"))
+    (beru (gpio/blink 17 5 delay))
+    (beru (gpio/unexport 17))))

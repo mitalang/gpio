@@ -1,0 +1,5 @@
+; gpio_linux.mita — convenience bundle for the VM and package consumers.
+; Native builds cannot use movoin; pass gpio.mita and linux.mita directly.
+
+(movoin "gpio.mita")
+(movoin "linux.mita")

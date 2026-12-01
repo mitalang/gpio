@@ -1,0 +1,9 @@
+*.o
+*.so
+*.a
+*.dylib
+*.dSYM/
+build/
+.mita/
+mita.lock
+.DS_Store
