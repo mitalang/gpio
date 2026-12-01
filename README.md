@@ -141,8 +141,9 @@ with `MITA_ESP_IDF=1`) and dispatches to `gpio_config` / `gpio_set_level` /
 ## Tests
 
 ```bash
-MITA=mita tests/run.sh            # VM + native Linux against a fake sysfs
-MITA=/root/mita tests/run-esp32-host.sh   # ESP-IDF component host test
+MITA=mita tests/run.sh                  # VM + native Linux against a fake sysfs
+MITA_ROOT=/path/to/mita tests/run-esp32-host.sh   # ESP-IDF component host test
+MITA=mita tests/run-pkg.sh              # local registry publish + consumer
 ```
 
 `tests/run.sh` builds a fake sysfs tree, runs the same test file in the VM
