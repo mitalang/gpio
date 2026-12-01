@@ -109,8 +109,9 @@ Writes high, calls `(delay)`, writes low, calls `(delay)`, and repeats
 
 ### `(gpio/wait pin expected timeout-ms delay)` / `(gpio/wait-at root pin expected timeout-ms delay)`
 
-Polls every 10 ms until the pin equals `expected` or `timeout-ms` elapses.
-`delay` is a zero-argument thunk or `nil`. Returns `da` or `nye`.
+Polls up to `timeout-ms / 10` times until the pin equals `expected`.
+`delay` is a zero-argument thunk called between samples; use one that sleeps
+about 10 ms. `nil` means no delay (a busy poll). Returns `da` or `nye`.
 
 ```lisp
 ; Wait up to one second for the pin to go high.
@@ -143,6 +144,10 @@ The backend uses `/sys/class/gpio`. It needs permission to write `export`
 and the pin files; run as root or add the user to the `gpio` group.
 
 ### ESP32
+
+Pin numbers are SoC GPIO numbers (`0` through the chip's `GPIO_NUM_MAX - 1`),
+not Linux sysfs numbers. The backend ignores the root and calls ESP-IDF
+directly.
 
 `esp32.mita` calls `mite` names implemented by
 `esp32/mita_gpio_idf.c`:

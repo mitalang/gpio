@@ -150,9 +150,11 @@ and as a native binary, and checks the files the library wrote.
 
 ## Notes
 
-- Linux support uses sysfs. `/dev/gpiochip` (chardev ioctl) is the modern
-  interface and is planned for a later release; it needs either a C shim or
-  core support.
+- Linux support uses sysfs. Pin numbers are the kernel's global sysfs
+  numbers, not SoC line numbers; check `gpioinfo` or
+  `/sys/kernel/debug/gpio` to map them.
+- `/dev/gpiochip` (chardev ioctl) is the modern Linux interface and is
+  planned for a later release; it needs either a C shim or core support.
 - The native backend does not implement `movoin` or `tigasada`, so native
   builds pass `gpio.mita` and a backend file directly.
 - `sys_file_exists` is regular-file-only in both runtimes; the Linux backend

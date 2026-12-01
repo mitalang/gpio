@@ -140,7 +140,7 @@
               (gpio/write-at root pin 0))))))
 
     ; gpio/wait-at: poll until the pin reaches expected or timeout-ms passes.
-    ; delay is a zero-argument thunk or nil; the poll interval is 10 ms.
+    ; The delay thunk controls the poll interval; at most timeout-ms/10 samples.
     (gpio/wait-at (muhe (root pin expected timeout-ms delay)
         (zido ((n 0)
             (found 0)
