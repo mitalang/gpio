@@ -1,7 +1,7 @@
 # MITA GPIO — design
 
 Date: 2026-12-01
-Status: proposed
+Status: implemented (v0.1.0)
 Package: `github.com/mitalang/gpio` (third-party, not core)
 
 ## Intent
