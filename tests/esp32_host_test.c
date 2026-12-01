@@ -113,6 +113,9 @@ int main(void) {
     assert(levels[4] == 1);
 
     assert(result(call2("gpio_edge", mita_int(4), text("both"))) == 1);
+    assert(result(call2("gpio_edge", mita_int(4), text("sometimes"))) == -1);
+    assert(result(call2("gpio_direction", mita_int(4), text("sideways"))) == -1);
+    assert(result(call2("gpio_write", mita_int(4), text("high"))) == -1);
     assert(result(call1("gpio_delay", mita_int(5))) == 5);
     assert(delay_ticks == 5);
 
